@@ -1,0 +1,54 @@
+version: '3.8'
+
+# 定义自定义网络
+networks:
+  gitlab-network:
+    driver: bridge
+
+services:
+  gitlab-ce:
+    image: gitlab/gitlab-ce:latest
+    restart: unless-stopped
+    privileged: true
+    hostname: "192.168.31.61" #  改为实际的域名或IP
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://192.168.31.61:8939'
+        nginx['listen_port'] = 8939
+    ports:
+      - "8939:8939"        # Web 访问端口（主机8929 → 容器8929）
+      # - "443:443"        # HTTPS 端口（如需HTTPS开启）
+      # - "2224:22"        # SSH 端口（主机2224 → 容器22）
+    volumes:
+      - ./volumes/gitlab_config_data:/etc/gitlab    # 配置文件持久化
+      - ./volumes/gitlab_logs_data:/var/log/gitlab  # 日志持久化
+      - ./volumes/gitlab_data_data:/var/opt/gitlab  # 数据（代码仓库、数据库等）持久化
+    networks:
+      - gitlab-network  # 加入自定义网络
+    # 可选：限制资源（低配置服务器）
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+  gitlab-runner:
+    image: gitlab/gitlab-runner:latest
+    restart: unless-stopped
+    volumes:
+      - ./volumes/runner_config:/etc/gitlab-runner
+      - //var/run/docker.sock:/var/run/docker.sock  # windows宿主机共享套接字
+    networks:
+      - gitlab-network
+    depends_on:
+      - gitlab-ce
+  # 本地 Docker 仓库容器（持久运行）
+  docker-registry:
+    image: registry:3.0
+    ports:
+      - "8940:5000"  # 暴露本地仓库端口
+    volumes:
+      - ./volumes/registry_data:/var/lib/registry  # 仓库数据持久化
+    environment:
+      - REGISTRY_STORAGE_DELETE_ENABLED=true  # 允许删除镜像
+    restart: unless-stopped
+    networks:
+      - gitlab-network

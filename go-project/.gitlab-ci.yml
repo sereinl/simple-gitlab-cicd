@@ -1,0 +1,18 @@
+stages:          # 定义流水线阶段（按顺序执行）
+  - test         # 测试阶段
+
+build-push:
+  stage: test    # 关联到 test 阶段
+  tags:          # 必须匹配 Runner 的标签（注册时配置的 --tag-list，如 docker）
+    - test
+  script:        # 要执行的命令（Runner 会在 docker 容器中运行）
+    - echo "Hello GitLab Runner!"
+    - echo "代码根目录：$CI_PROJECT_DIR"
+    - ls -l $CI_PROJECT_DIR  # 列出代码文件（Windows 用 dir %CI_PROJECT_DIR%）
+    - docker build -t myapp:1.0 .
+    - docker tag myapp:1.0 localhost:8940/myapp:1.0
+    - docker push localhost:8940/myapp:1.0
+    - docker rm -f myapp-container || true
+    - docker run -d -p 8081:8081 --name myapp-container localhost:8940/myapp:1.0
+
+
